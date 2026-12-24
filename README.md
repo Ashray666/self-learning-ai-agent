@@ -25,3 +25,10 @@ python src/agent.py --user ashray
 
 ## Tech Stack
 - Python 3, Mem0 (`mem0ai`), OpenAI SDK, TF-IDF Retrieval, JSON Persistence
+
+## Cross-Session Recall Evaluation
+Reproduce with:
+```bash
+python tests/eval_recall.py
+```
+- Evaluated across **15 cold-start sessions** over 15 persisted user facts: **14/15 (93.3%) top-1 recall** and **15/15 (100%) top-3 recall**.
