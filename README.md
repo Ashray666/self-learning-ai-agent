@@ -4,6 +4,8 @@
 
 A Python agent that remembers what you tell it between sessions, corrects itself when a fact changes, and forgets when you ask. It runs offline with no API key and nothing to install, or with [Mem0](https://github.com/mem0ai/mem0) and an OpenAI model when you want understanding beyond matching words.
 
+**[Try the live demo](https://self-learning-ai-agent-nu.vercel.app)** in your browser, with nothing to install.
+
 ![Demo: telling the agent "I live in London" replaces "I live in Delhi", and the next question gets the new answer](docs/assets/demo.webp)
 
 ## Try it
@@ -151,6 +153,6 @@ tests/                   Unit tests, the recall evaluation, and a check on the b
 docs/                    Landing page, with a live demo of the offline memory
 ```
 
-The landing page runs a JavaScript port of the offline memory, and `tests/test_js_port.py` fails if the port and the Python disagree. To open it, run `python -m http.server -d docs` and go to <http://localhost:8000>.
+The landing page is hosted on Vercel, which redeploys `docs/` on every push to `main`. It runs a JavaScript port of the offline memory, and `tests/test_js_port.py` fails if the port and the Python disagree. To open it, run `python -m http.server -d docs` and go to <http://localhost:8000>.
 
 Fonts on the landing page are Anek Latin and Spline Sans Mono, under the SIL Open Font License (`docs/fonts/LICENSE.txt`).
