@@ -1,9 +1,12 @@
 from __future__ import annotations
 
 import argparse
+import logging
 import os
 from pathlib import Path
 import re
+import sys
+import tempfile
 from typing import Any
 
 try:
@@ -12,10 +15,12 @@ try:
 except ImportError:
     pass
 
-from memory_store import create_memory_store
+from memory_store import DEFAULT_STORAGE_PATH, create_memory_store
+
+logger = logging.getLogger(__name__)
 
 FACT_PATTERNS = re.compile(
-    r"\b(my name is|i am|i'm|i prefer|i like|i love|i use|i work|i study|i live|remember that|my goal)\b",
+    r"\b(my name is|i am|i'm|i prefer|i like|i love|i use|i work|i study|i live|remember that|my goal|my age|my favou?rite)\b",
     re.I,
 )
 
@@ -26,7 +31,7 @@ class SelfLearningAgent:
     def __init__(
         self,
         user_id: str = "default_user",
-        storage_path: str | Path = "data/memories.json",
+        storage_path: str | Path = DEFAULT_STORAGE_PATH,
         force_local: bool = False,
     ) -> None:
         self.user_id = user_id
@@ -35,7 +40,7 @@ class SelfLearningAgent:
         self.history: list[dict[str, str]] = []
 
     def _should_store(self, text: str) -> bool:
-        stripped = text.strip()
+        stripped = text.strip().replace("\u2019", "'")  # phones type a curly apostrophe
         if not stripped or stripped.endswith("?"):
             return False
         return bool(FACT_PATTERNS.search(stripped))
@@ -50,7 +55,18 @@ class SelfLearningAgent:
         bullet_lines = "\n".join(f"- {m['memory']}" for m in memories)
         return f"{base}\n\nRelevant memories for user '{self.user_id}':\n{bullet_lines}"
 
-    def _call_llm(self, system_prompt: str, user_message: str, memories: list[dict[str, Any]]) -> str:
+    @staticmethod
+    def _offline_reply(memories: list[dict[str, Any]], stored: bool) -> str:
+        if stored:
+            return "Got it. I'll remember that for future conversations."
+        if memories:
+            top = "; ".join(m["memory"] for m in memories[:3])
+            return f"Based on what I remember about you: {top}"
+        return "I don't have anything stored about that yet."
+
+    def _call_llm(
+        self, system_prompt: str, user_message: str, memories: list[dict[str, Any]], stored: bool
+    ) -> str:
         api_key = os.getenv("OPENAI_API_KEY")
         if api_key and not self.force_local:
             try:
@@ -64,21 +80,28 @@ class SelfLearningAgent:
                 resp = client.chat.completions.create(model=model, messages=messages, temperature=0.3)
                 return resp.choices[0].message.content or ""
             except Exception as exc:
-                return f"[LLM fallback due to {type(exc).__name__}] Retrieved {len(memories)} memory item(s)."
+                logger.warning("LLM call failed (%s: %s); replying from memory only", type(exc).__name__, exc)
 
-        if memories:
-            top = "; ".join(m["memory"] for m in memories[:3])
-            return f"Based on what I remember about you: {top}"
-        return "Got it. I have noted that for future conversations."
+        return self._offline_reply(memories, stored)
 
     def chat(self, user_message: str, top_k: int = 4) -> dict[str, Any]:
-        retrieved = self.memory.search(user_message, user_id=self.user_id, limit=top_k)
-        system_prompt = self._build_system_prompt(retrieved)
-        reply = self._call_llm(system_prompt, user_message, retrieved)
+        # A memory outage should degrade the reply, not end the conversation.
+        retrieved: list[dict[str, Any]] = []
+        try:
+            retrieved = self.memory.search(user_message, user_id=self.user_id, limit=top_k)
+        except Exception as exc:
+            logger.warning("Memory search failed (%s: %s)", type(exc).__name__, exc)
 
         stored_event = None
-        if self.memory_backend.startswith("mem0") or self._should_store(user_message):
-            stored_event = self.memory.add(user_message, user_id=self.user_id)
+        is_fact = self._should_store(user_message)
+        if self.memory_backend.startswith("mem0") or is_fact:
+            try:
+                stored_event = self.memory.add(user_message, user_id=self.user_id)
+            except Exception as exc:
+                logger.warning("Saving to memory failed (%s: %s)", type(exc).__name__, exc)
+
+        system_prompt = self._build_system_prompt(retrieved)
+        reply = self._call_llm(system_prompt, user_message, retrieved, stored=is_fact and stored_event is not None)
 
         self.history.append({"role": "user", "content": user_message})
         self.history.append({"role": "assistant", "content": reply})
@@ -91,10 +114,11 @@ class SelfLearningAgent:
 
 
 def run_self_test() -> int:
-    test_file = Path("data/test_memory_verify.json")
-    if test_file.exists():
-        test_file.unlink()
+    with tempfile.TemporaryDirectory() as tmp:
+        return _run_self_test(Path(tmp) / "memories.json")
 
+
+def _run_self_test(test_file: Path) -> int:
     print("Running persistent memory & cross-session recall tests...")
 
     # Session 1: Teach facts and verify deduplication
@@ -124,9 +148,6 @@ def run_self_test() -> int:
         print(f"[FAIL] Failed to recall target roles: {res_role['retrieved_memories']}")
         return 1
 
-    if test_file.exists():
-        test_file.unlink()
-
     print(
         f"  Session 1 stored {len(all_s1)} unique memories (deduplication verified).\n"
         f"  Session 2 cold-start recall top hit: \"{res_lang['retrieved_memories'][0]['memory']}\" "
@@ -137,6 +158,11 @@ def run_self_test() -> int:
 
 
 def main() -> int:
+    logging.basicConfig(level=logging.WARNING, format="[%(levelname)s] %(message)s")
+    # Windows consoles may use a legacy code page that cannot print every memory.
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="replace")
+
     parser = argparse.ArgumentParser(description="Self-learning AI agent with persistent memory.")
     parser.add_argument("--user", default="default_user", help="User namespace for memory isolation.")
     parser.add_argument("--local", action="store_true", help="Force offline local TF-IDF memory store.")
@@ -148,7 +174,7 @@ def main() -> int:
 
     agent = SelfLearningAgent(user_id=args.user, force_local=args.local)
     print(f"Self-Learning AI Agent started (user={args.user}, memory={agent.memory_backend}).")
-    print("Commands: /memories (list stored facts), /exit (quit)\n")
+    print("Commands: /memories (list stored facts), /forget <id> (delete one), /exit (quit)\n")
 
     while True:
         try:
@@ -164,6 +190,15 @@ def main() -> int:
             print(f"Stored memories ({len(items)}):")
             for item in items:
                 print(f"  - [{item.get('id', '?')}] {item.get('memory', '')}")
+            continue
+        if user_input.lower().split()[0] == "/forget":
+            memory_id = user_input[len("/forget"):].strip()
+            if not memory_id:
+                print("Usage: /forget <id> (see /memories for IDs)")
+            elif agent.memory.delete(memory_id, args.user):
+                print(f"Forgot memory {memory_id}.")
+            else:
+                print(f"No memory with ID {memory_id}.")
             continue
 
         result = agent.chat(user_input)
