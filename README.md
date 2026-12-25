@@ -1,14 +1,32 @@
 # Self-Learning AI Agent
 
 [![tests](https://github.com/Ashray666/self-learning-ai-agent/actions/workflows/tests.yml/badge.svg)](https://github.com/Ashray666/self-learning-ai-agent/actions/workflows/tests.yml)
+[![Live demo](https://img.shields.io/badge/live_demo-open-3563e9)](https://self-learning-ai-agent-nu.vercel.app)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3563e9)](https://www.python.org/downloads/)
 
 A Python agent that remembers what you tell it between sessions, corrects itself when a fact changes, and forgets when you ask. It runs offline with no API key and nothing to install, or with [Mem0](https://github.com/mem0ai/mem0) and an OpenAI model when you want understanding beyond matching words.
 
-**[Try the live demo](https://self-learning-ai-agent-nu.vercel.app)** in your browser, with nothing to install.
+### [Try the live demo: self-learning-ai-agent-nu.vercel.app](https://self-learning-ai-agent-nu.vercel.app)
 
 ![Demo: telling the agent "I live in London" replaces "I live in Delhi", and the next question gets the new answer](docs/assets/demo.webp)
 
-## Try it
+| | |
+| --- | --- |
+| **Remembers** | Facts are saved to a file and come back in a new session |
+| **Corrects itself** | "I live in London" replaces "I live in Delhi" |
+| **Forgets** | Delete any memory with one command |
+| **Works offline** | Plain Python, no packages and no API key |
+| **Tested** | Finds the right memory first for 14 of 15 questions in [its own evaluation](#results) |
+
+## Try it in your browser
+
+The [live demo](https://self-learning-ai-agent-nu.vercel.app) runs the offline memory in your browser, and what you type stays there.
+
+1. Tell it `I live in London`. The Delhi card changes to London.
+2. Ask `where do I live`. The matching card lights up with its score.
+3. Press **Start a new session** or reload the page, then ask again. It still knows.
+
+## Run it yourself
 
 You need Python 3.10 or later.
 
@@ -153,6 +171,6 @@ tests/                   Unit tests, the recall evaluation, and a check on the b
 docs/                    Landing page, with a live demo of the offline memory
 ```
 
-The landing page is hosted on Vercel, which redeploys `docs/` on every push to `main`. It runs a JavaScript port of the offline memory, and `tests/test_js_port.py` fails if the port and the Python disagree. To open it, run `python -m http.server -d docs` and go to <http://localhost:8000>.
+The landing page is hosted on Vercel, which redeploys `docs/` on every push to `main`. It runs a JavaScript port of the offline memory, and `tests/test_js_port.py` fails if the port and the Python disagree. To open it on your computer, run `python -m http.server -d docs` and go to <http://localhost:8000>.
 
 Fonts on the landing page are Anek Latin and Spline Sans Mono, under the SIL Open Font License (`docs/fonts/LICENSE.txt`).
