@@ -24,6 +24,18 @@ FACT_PATTERNS = re.compile(
     re.I,
 )
 
+# People often leave the question mark out, and "where do I live" contains "I live".
+_WH = r"(?:what|where|who|whom|whose|which|why|how)"
+_AUX = r"(?:do|does|did|is|are|am|was|were|can|could|will|would|should|have|has|had)"
+QUESTION_PATTERN = re.compile(
+    r"(?:(?:hey|hi|hello|ok|okay|so|and|but|now|well|also|then|please)\b[\s,]*)*(?:"
+    rf"(?!what i\b.*\bis\b){_WH}(?:'?s|'?re)?\b"  # "what's my goal", but not "what I love is cricket"
+    rf"|when(?:'?s|\s+{_AUX})\b"  # "when do I work", but not "when I work, I like silence"
+    rf"|{_AUX}\s+(?:i|you|we|he|she|it|they|my|your|our|his|her|their|the|this|that|there)\b"
+    rf"|(?:tell|remind|show) me\s+(?:{_WH}|when|if|whether|about|all|my)\b)",
+    re.I,
+)
+
 
 class SelfLearningAgent:
     """Conversational AI agent that dynamically extracts, updates, and retrieves user memories."""
@@ -41,7 +53,7 @@ class SelfLearningAgent:
 
     def _should_store(self, text: str) -> bool:
         stripped = text.strip().replace("\u2019", "'")  # phones type a curly apostrophe
-        if not stripped or stripped.endswith("?"):
+        if not stripped or stripped.endswith("?") or QUESTION_PATTERN.match(stripped):
             return False
         return bool(FACT_PATTERNS.search(stripped))
 
