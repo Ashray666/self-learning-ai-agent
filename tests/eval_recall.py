@@ -1,13 +1,13 @@
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 from agent import SelfLearningAgent  # noqa: E402
 
-TEST_DB = ROOT / "data" / "eval_15_sessions.json"
-if TEST_DB.exists():
-    TEST_DB.unlink()
+TMP_DIR = tempfile.TemporaryDirectory()
+TEST_DB = Path(TMP_DIR.name) / "eval_sessions.json"
 
 FACTS_AND_QUERIES = [
     ("My name is Ashray Kiran.", "What is my full name?", "Ashray"),
@@ -45,5 +45,10 @@ for _, question, expected in FACTS_AND_QUERIES:
     if any(expected.lower() in m for m in mems):
         top3_hits += 1
 
-TEST_DB.unlink(missing_ok=True)
-print(f"=== AI AGENT CROSS-SESSION RECALL: {top1_hits}/15 top-1 | {top3_hits}/15 top-3 ({stored} memories persisted) ===")
+TMP_DIR.cleanup()
+total = len(FACTS_AND_QUERIES)
+print(f"=== AI AGENT CROSS-SESSION RECALL: {top1_hits}/{total} top-1 | {top3_hits}/{total} top-3 ({stored} memories persisted) ===")
+
+# Fail CI if retrieval drops below the results published in the README
+if top1_hits < 14 or top3_hits < 15:
+    raise SystemExit(1)
