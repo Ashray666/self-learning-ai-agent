@@ -5,8 +5,8 @@ A conversational AI agent in Python that dynamically extracts, updates, and retr
 ## Architecture
 - **Memory Abstraction Layer (`src/memory_store.py`)**:
   - **`Mem0MemoryAdapter`**: Connects to Mem0 Cloud (`MEM0_API_KEY`) or local Mem0 (`OPENAI_API_KEY`) for semantic memory extraction and updates.
-  - **`LocalVectorMemory`**: Disk-backed JSON store with TF-IDF cosine similarity retrieval and Jaccard-based deduplication/update logic when running offline.
-- **Agent Orchestrator (`src/agent.py`)**: Retrieves top-k relevant user memories per turn, injects them into the system prompt, updates long-term memory dynamically, and supports an interactive CLI (`/memories`, `/exit`) plus automated cross-session persistence tests (`--test`).
+  - **`LocalVectorMemory`**: Disk-backed JSON store with TF-IDF cosine similarity retrieval. Near-duplicates are merged (Jaccard similarity), and a new value for a single-value fact replaces the old one ("I live in Delhi" → "I live in London"). Writes are atomic, and an unreadable file is backed up instead of overwritten.
+- **Agent Orchestrator (`src/agent.py`)**: Retrieves top-k relevant user memories per turn, injects them into the system prompt, updates long-term memory dynamically, and supports an interactive CLI (`/memories`, `/forget <id>`, `/exit`) plus automated cross-session persistence tests (`--test`).
 
 ## Quick Start
 ```bash
@@ -22,6 +22,18 @@ cp .env.example .env
 # Add MEM0_API_KEY and/or OPENAI_API_KEY inside .env, then run:
 python src/agent.py --user ashray
 ```
+
+## Tests
+```bash
+pip install pytest
+python -m pytest
+```
+The tests need no API keys; Mem0 is replaced by a stand-in with the same method signatures as `mem0ai` 2.x. GitHub Actions runs them on Linux and Windows.
+
+## Limitations
+- Offline mode matches words, not meaning: "What are my preferences?" won't find "I prefer tea".
+- Offline mode only saves statements that match a list of phrases such as "I prefer" or "My name is".
+- Sessions sharing one memory file see each other's changes, but there is no file lock, so two writes at the same instant can still lose one.
 
 ## Tech Stack
 - Python 3, Mem0 (`mem0ai`), OpenAI SDK, TF-IDF Retrieval, JSON Persistence
