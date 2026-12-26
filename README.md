@@ -1,14 +1,14 @@
 # Self-Learning AI Agent
 
 [![tests](https://github.com/Ashray666/self-learning-ai-agent/actions/workflows/tests.yml/badge.svg)](https://github.com/Ashray666/self-learning-ai-agent/actions/workflows/tests.yml)
-[![Live demo](https://img.shields.io/badge/live_demo-open-3563e9)](https://self-learning-ai-agent-nu.vercel.app)
-[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3563e9)](https://www.python.org/downloads/)
+[![Live demo](https://img.shields.io/badge/live_demo-open-d98a1c)](https://self-learning-ai-agent-nu.vercel.app)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-d98a1c)](https://www.python.org/downloads/)
 
 A Python agent that remembers what you tell it between sessions, corrects itself when a fact changes, and forgets when you ask. It runs offline with no API key and nothing to install, or with [Mem0](https://github.com/mem0ai/mem0) and an OpenAI model when you want understanding beyond matching words.
 
-### [Try the live demo: self-learning-ai-agent-nu.vercel.app](https://self-learning-ai-agent-nu.vercel.app)
+**[Try it live](https://self-learning-ai-agent-nu.vercel.app)** · Built by [Ashray Kiran](https://github.com/Ashray666)
 
-![Demo: telling the agent "I live in London" replaces "I live in Delhi", and the next question gets the new answer](docs/assets/demo.webp)
+[![A block of wax with facts pressed into it. A bronze stylus writes “I live in London”, the wax smooths over “I live in Delhi”, and a ray of light finds the answer to “Where do I live?”](docs/assets/demo.webp)](https://self-learning-ai-agent-nu.vercel.app)
 
 | | |
 | --- | --- |
@@ -22,9 +22,9 @@ A Python agent that remembers what you tell it between sessions, corrects itself
 
 The [live demo](https://self-learning-ai-agent-nu.vercel.app) runs the offline memory in your browser, and what you type stays there.
 
-1. Tell it `I live in London`. The Delhi card changes to London.
-2. Ask `where do I live`. The matching card lights up with its score.
-3. Press **Start a new session** or reload the page, then ask again. It still knows.
+1. Tell it `I live in London`. The wax smooths over Delhi, and London is written in its place.
+2. Ask `where do I live`. A ray of light falls on the line that matches, next to its score.
+3. Press **Switch it off and on** or reload the page, then ask again. It still knows.
 
 ## Run it yourself
 
@@ -169,8 +169,16 @@ src/agent.py             Chat loop, fact detection, prompt and command line
 src/memory_store.py      Offline memory and the Mem0 adapter
 tests/                   Unit tests, the recall evaluation, and a check on the browser port
 docs/                    Landing page, with a live demo of the offline memory
+scripts/                 Builds the landing page's 3D scene in Blender
 ```
 
 The landing page is hosted on Vercel, which redeploys `docs/` on every push to `main`. It runs a JavaScript port of the offline memory, and `tests/test_js_port.py` fails if the port and the Python disagree. To open it on your computer, run `python -m http.server -d docs` and go to <http://localhost:8000>.
+
+The wax is drawn with WebGL in `docs/wax.js`, with no libraries. The block, the stylus and the shavings were modelled in Blender, which also worked out how light goes through the wax. You only need Blender 5.3 to change them:
+
+```bash
+blender --background --python scripts/wax_scene.py
+blender --background wax.blend --python scripts/wax_bake.py
+```
 
 Fonts on the landing page are Anek Latin and Spline Sans Mono, under the SIL Open Font License (`docs/fonts/LICENSE.txt`).
