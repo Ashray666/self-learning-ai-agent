@@ -149,9 +149,12 @@ const PARTS = 18, SIZE = [4.4, 0.6, 3.1], FONT = (size) => `${size < 140 ? 600 :
 
 /** Everything that Blender made */
 export async function loadScene(base = "scene/") {
-  const get = async (f) => { const r = await fetch(base + f); if (!r.ok) throw new Error(`${f}: ${r.status}`); return r; };
-  const picture = async (f) => createImageBitmap(await (await get(f)).blob(), { premultiplyAlpha: "none", colorSpaceConversion: "none" });
-  const model = async () => { const data = await new Response((await get("wax.mesh")).body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer(), n = new DataView(data).getUint32(0, true); return { ...JSON.parse(new TextDecoder().decode(new Uint8Array(data, 4, n))), data, from: 4 + n }; };
+  // A connection can drop at any time, so each file gets a few chances before the page does without the wax
+  const get = async (f, as, tries = 4) => {
+    for (let i = 1; ; i++) try { const r = await fetch(base + f, i > 1 ? { cache: "reload" } : {}); if (!r.ok) throw new Error(`${f}: ${r.status}`); return await r[as](); } catch (e) { if (i === tries) throw e; await new Promise((r) => setTimeout(r, 250 * 2 ** i)); }
+  };
+  const picture = async (f) => createImageBitmap(await get(f, "blob"), { premultiplyAlpha: "none", colorSpaceConversion: "none" });
+  const model = async () => { const data = await new Response(new Blob([await get("wax.mesh", "arrayBuffer")]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer(), n = new DataView(data).getUint32(0, true); return { ...JSON.parse(new TextDecoder().decode(new Uint8Array(data, 4, n))), data, from: 4 + n }; };
   const [m, bySun, bySky, room, skin] = await Promise.all([model(), ...["floor-sun.webp", "floor-sky.webp", "room.webp", "skin.webp"].map(picture)]); return { model: m, bySun, bySky, room, skin };
 }
 
